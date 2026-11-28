@@ -1,9 +1,15 @@
 import { Request, Response } from "express";
+import * as bcrypt from "bcrypt";
 import { AppDataSource } from "../data-source";
 import { User, UserRole } from "../entities/User";
+import { isDatabaseReady, sendDatabaseUnavailable } from "../database";
 
 export class AdminController {
     static async listUsers(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         try {
             const userRepo = AppDataSource.getRepository(User);
             const users = await userRepo.find({
@@ -11,11 +17,16 @@ export class AdminController {
             });
             return res.json(users);
         } catch (error) {
-            return res.status(500).json({ message: "Error fetching users", error });
+            console.error("Error fetching users:", error);
+            return res.status(500).json({ message: "Error fetching users" });
         }
     }
 
     static async listDrivers(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         try {
             const userRepo = AppDataSource.getRepository(User);
             const drivers = await userRepo.find({
@@ -24,12 +35,18 @@ export class AdminController {
             });
             return res.json(drivers);
         } catch (error) {
-            return res.status(500).json({ message: "Error fetching drivers", error });
+            console.error("Error fetching drivers:", error);
+            return res.status(500).json({ message: "Error fetching drivers" });
         }
     }
 
     static async deleteUser(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         const { id } = req.params;
+
         try {
             const userRepo = AppDataSource.getRepository(User);
             const result = await userRepo.delete(id);
@@ -38,13 +55,21 @@ export class AdminController {
             }
             return res.json({ message: "User deleted" });
         } catch (error) {
-            return res.status(500).json({ message: "Error deleting user", error });
+            console.error("Error deleting user:", error);
+            return res.status(500).json({ message: "Error deleting user" });
         }
     }
 
     static async createDriver(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
 
-        const { email, password, name, licenseNumber, busPlate } = req.body;
+        const { email, password, name, licenseNumber, busPlate } = req.body ?? {};
+
+        if (!email || !name) {
+            return res.status(400).json({ message: "Email and name are required" });
+        }
 
         try {
             const userRepo = AppDataSource.getRepository(User);
@@ -53,32 +78,49 @@ export class AdminController {
 
             const driver = new User();
             driver.email = email;
-            driver.password = password || "driver123"; // Default or generated
             driver.name = name;
+            driver.driverLicense = licenseNumber;
+            driver.busPlate = busPlate;
             driver.role = UserRole.DRIVER;
+            driver.onboarded = true;
 
+            // Passwords must be hashed here, otherwise bcrypt.compare() in
+            // AuthController.login() can never validate this driver.
+            const salt = await bcrypt.genSalt(10);
+            driver.password = await bcrypt.hash(password || "driver123", salt);
 
             await userRepo.save(driver);
             return res.status(201).json({ message: "Driver created", user: driver });
 
         } catch (error) {
-            return res.status(500).json({ message: "Error creating driver", error });
+            console.error("Error creating driver:", error);
+            return res.status(500).json({ message: "Error creating driver" });
         }
     }
 
     static async makeAdmin(req: Request, res: Response) {
-        const { email } = req.body;
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
+        const { email } = req.body ?? {};
+
+        if (!email) {
+            return res.status(400).json({ message: "Email is required" });
+        }
+
         try {
             const userRepo = AppDataSource.getRepository(User);
             const user = await userRepo.findOne({ where: { email } });
             if (!user) {
                 return res.status(404).json({ message: "User not found" });
             }
-            user.role = UserRole.ADMIN || 'admin' as UserRole; // Fallback if ADMIN is not in enum yet
+            user.role = UserRole.ADMIN;
             await userRepo.save(user);
             return res.json({ message: `User ${email} is now an admin` });
         } catch (error) {
-            return res.status(500).json({ message: "Error updating permissions", error });
+            console.error("Error updating permissions:", error);
+            return res.status(500).json({ message: "Error updating permissions" });
         }
     }
 }

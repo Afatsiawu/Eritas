@@ -2,9 +2,14 @@ import { Request, Response } from "express";
 import { AppDataSource } from "../data-source";
 import { Ride } from "../entities/Ride";
 import { Between } from "typeorm";
+import { isDatabaseReady, sendDatabaseUnavailable } from "../database";
 
 export class RideController {
     static async getStats(req: any, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         // Driver ID now comes from the verified JWT token
         const driverId = req.user?.id;
 
@@ -43,6 +48,10 @@ export class RideController {
     }
 
     static async getAdminOverview(req: any, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         // Simple role check
         if (req.user?.role !== 'admin') {
             return res.status(403).json({ message: "Access denied. Admin only." });

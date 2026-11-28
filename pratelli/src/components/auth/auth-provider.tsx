@@ -62,6 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await response.json();
       const userData = { ...result.user, isAdmin: result.user.role === 'admin' };
       localStorage.setItem('user', JSON.stringify(userData));
+      // The admin dashboard reads its bearer token from `admin_session`.
+      if (result.token) {
+        localStorage.setItem('admin_session', JSON.stringify({ token: result.token, user: userData }));
+      }
       setUser(userData);
     } finally {
       setLoading(false);

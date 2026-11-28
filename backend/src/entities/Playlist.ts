@@ -1,10 +1,10 @@
-import { Entity, Column, ManyToOne, CreateDateColumn, BeforeInsert } from "typeorm";
-import { User } from "./User";
+import { Entity, Column, PrimaryColumn, CreateDateColumn, BeforeInsert } from "typeorm";
 import { randomUUID } from "crypto";
 
 @Entity()
 export class Playlist {
-    @Column({ type: "uuid", primary: true, default: "gen_random_uuid()" })
+    // Portable across PostgreSQL and SQLite (see User.id).
+    @PrimaryColumn({ type: "varchar", length: 36 })
     id!: string;
 
     @Column()

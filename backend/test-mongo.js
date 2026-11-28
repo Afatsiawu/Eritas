@@ -1,5 +1,14 @@
 const { MongoClient, ServerApiVersion } = require('mongodb');
-const uri = "mongodb+srv://owarekojo134_db_user:nnWdUdTxrivyeyQr@cluster0.r0o5ulp.mongodb.net/senatorbronxx?retryWrites=true&w=majority&appName=Cluster0";
+require('dotenv').config();
+
+// Legacy MongoDB connectivity check. The backend now uses PostgreSQL, so this
+// script only runs when MONGODB_URI is provided explicitly.
+const uri = process.env.MONGODB_URI;
+
+if (!uri) {
+  console.error('MONGODB_URI is not set. Skipping the legacy MongoDB connectivity test.');
+  process.exit(1);
+}
 
 const client = new MongoClient(uri, {
   serverApi: {

@@ -41,6 +41,24 @@ const signUpSchema = z.object({
   path: ['confirmPassword'],
 });
 
+/**
+ * Pulls the most useful message out of a backend error response. The API
+ * returns `{ message, detail? }`; falling back keeps the UI friendly when the
+ * body is empty or is not JSON.
+ */
+function getErrorMessage(data: unknown, fallback: string): string {
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>;
+    if (typeof record.message === 'string' && record.message.trim()) {
+      return record.message;
+    }
+    if (typeof record.detail === 'string' && record.detail.trim()) {
+      return record.detail;
+    }
+  }
+  return fallback;
+}
+
 type AuthFormProps = {
   mode: 'signin' | 'signup';
   onSignInSuccess: () => void;
@@ -91,13 +109,13 @@ export function AuthForm({ mode, onSignInSuccess, onSignUpSuccess }: AuthFormPro
         body: JSON.stringify(values),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         toast({
           variant: 'destructive',
           title: 'Login Failed',
-          description: data.message || 'Invalid username or password',
+          description: getErrorMessage(data, 'Invalid username or password'),
         });
         setIsLoading(false);
         return;
@@ -143,13 +161,13 @@ export function AuthForm({ mode, onSignInSuccess, onSignUpSuccess }: AuthFormPro
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         toast({
           variant: 'destructive',
           title: 'Sign Up Failed',
-          description: data.message || 'Could not create account',
+          description: getErrorMessage(data, 'Could not create account'),
         });
         setIsLoading(false);
         return;

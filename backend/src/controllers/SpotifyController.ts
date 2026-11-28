@@ -3,6 +3,7 @@ import { AppDataSource } from "../data-source";
 import { Playlist } from "../entities/Playlist";
 import { User } from "../entities/User";
 import { spotifyService } from "../services/SpotifyService";
+import { isDatabaseReady, sendDatabaseUnavailable } from "../database";
 
 export class SpotifyController {
     static async search(req: Request, res: Response) {
@@ -67,7 +68,15 @@ export class SpotifyController {
     }
 
     static async addToQueue(req: Request, res: Response) {
-        const { busId, trackUri, userId } = req.body;
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
+        const { busId, trackUri, userId } = req.body ?? {};
+
+        if (!busId || !trackUri || !userId) {
+            return res.status(400).json({ message: "busId, trackUri and userId are required" });
+        }
 
         try {
             const playlistRepo = AppDataSource.getRepository(Playlist);
@@ -96,10 +105,14 @@ export class SpotifyController {
     }
 
     static async getQueue(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         const { busId } = req.params;
-        const playlistRepo = AppDataSource.getRepository(Playlist);
 
         try {
+            const playlistRepo = AppDataSource.getRepository(Playlist);
             const queue = await playlistRepo.find({
                 where: { busId, played: false },
                 order: { addedAt: "ASC" }
@@ -112,10 +125,14 @@ export class SpotifyController {
     }
 
     static async markPlayed(req: Request, res: Response) {
+        if (!isDatabaseReady()) {
+            return sendDatabaseUnavailable(res);
+        }
+
         const { id } = req.params;
-        const playlistRepo = AppDataSource.getRepository(Playlist);
 
         try {
+            const playlistRepo = AppDataSource.getRepository(Playlist);
             const item = await playlistRepo.findOne({ where: { id: id as any } });
             if (!item) return res.status(404).json({ message: "Item not found" });
 
